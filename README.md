@@ -6,11 +6,12 @@ Chrome runs JavaScript. The popup is written in TypeScript and compiled to JavaS
 
 ## Privacy
 
-- Network blocking uses Manifest V3 `declarativeNetRequest` **static** rules only. The rules ship inside the extension.
-- Element hiding is a stylesheet, `hide.css`, shipped inside the extension. Chrome applies it at `document_start` on http and https pages. There is no content-script JavaScript, so the extension does not read the page.
-- The only permission entry is `declarativeNetRequest`. There is no `host_permissions` list, no `webRequest` listener, and no `declarativeNetRequestFeedback` permission (that API reports which request matched). Chrome still describes a content stylesheet as access to the sites it is injected into. That access is used only to apply the local CSS.
-- There is no background service worker. Static rules do not need one, and there is nowhere in the extension that calls `fetch`.
-- The popup asks Chrome which local rulesets are enabled and how many more static rules this browser can still enable. That answer is extension state, not your browsing history.
+- Network blocking uses Manifest V3 `declarativeNetRequest` **static** rules packaged in the extension. Pause turns that ruleset off. Allowing a site adds a dynamic `allowAllRequests` rule for that hostname. Both stay on the machine.
+- The toolbar icon shows how many requests Chrome blocked on the current tab. Chrome keeps that count. The extension does not receive the blocked URLs, does not store them, and does not show them. While blocking is paused, the icon says Off.
+- Element hiding reads the packaged `hide.css` at `document_start` and applies it on the page. The same content script removes that sheet when blocking is paused or the site is on the allow list. It compares the page host with the saved hostnames. It does not read the page and does not send the address anywhere. Pages can request that stylesheet file. It is a list of selectors, not browsing data.
+- Permissions are `declarativeNetRequest`, `storage`, `activeTab`, and host access for http and https pages. Storage holds the pause flag and the hostnames you allowed. Host access lets the popup name the current site and lets element hiding run. There is no `webRequest` listener and no `declarativeNetRequestFeedback` permission. The extension does not keep a list of pages you visited.
+- The service worker applies pause, the allow list, and the badge. It does not call `fetch`.
+- The popup shows the blocked count for this tab, the pause control, and the allow list. It does not list addresses Chrome blocked.
 - There is no account, no analytics, and no backend.
 - A GitHub Action can download EasyList and EasyPrivacy when it refreshes the checked-in snapshot. That download runs on GitHub's runner. It is not part of the extension.
 
@@ -34,7 +35,7 @@ The shipped rules are a snapshot of [EasyList](https://easylist.to/easylist/easy
 
 The same lists also supply generic element-hiding rules. The extension keeps selectors that are a single id and/or classes, up to 15,000 of them, preferring selectors that appear most often. Chrome hides those elements with the packaged stylesheet. Domain-specific, attribute, and procedural filters are not included: one global sheet cannot limit them to one site, and those selectors are slower to match. Ad frames are still blocked by the network rules.
 
-Open the toolbar popup to confirm the `ads` ruleset is on. Nothing in that popup leaves the browser.
+Open the toolbar popup to pause blocking or allow the current site. The icon count is requests Chrome blocked on that tab. Nothing in the popup leaves the browser.
 
 ## Rules
 
@@ -107,6 +108,9 @@ If the compiler prints `truncated` greater than 0, the checked-in input does not
 | Path | Role |
 | --- | --- |
 | `src/popup.ts` | Popup source. Compiles to JavaScript. |
+| `src/background.ts` | Service worker. Applies pause, allow rules, and the badge. |
+| `src/cosmetic.ts` | Content script. Turns element hiding off when paused or the site is allowed. |
+| `src/controls.ts` | Pause, allow-list, and badge decisions. No Chrome calls. |
 | `public/` | Manifest, popup page, icons. Copied into `dist/`. |
 | `filters/lists.txt` | Checked-in network-rule input. Selected EasyList and EasyPrivacy rules. |
 | `filters/cosmetic.txt` | Checked-in element-hiding input. |

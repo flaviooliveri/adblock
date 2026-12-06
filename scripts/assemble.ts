@@ -10,8 +10,10 @@ if (mode === "clean") {
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(dist, { recursive: true });
 } else if (mode === "copy") {
-  if (!existsSync(path.join(dist, "popup.js"))) {
-    throw new Error("dist/popup.js is missing. Compile src/popup.ts before copying the extension files.");
+  for (const file of ["popup.js", "background.js", "cosmetic.js"]) {
+    if (!existsSync(path.join(dist, file))) {
+      throw new Error(`dist/${file} is missing. Compile src/ before copying the extension files.`);
+    }
   }
   const rules = path.join(root, "rules", "rules.json");
   if (!existsSync(rules)) {
