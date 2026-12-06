@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Local Ad Blocker</title>
+    <style>
+      body {
+        margin: 0;
+        width: 280px;
+        color: #1c1c1c;
+        background: #ffffff;
+        font: 14px/1.45 system-ui, sans-serif;
+      }
+
+      main {
+        padding: 16px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 16px;
+      }
+
+      p {
+        margin: 0 0 8px;
+      }
+
+      #detail {
+        color: #444444;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Local Ad Blocker</h1>
+      <p id="status">Checking local rules…</p>
+      <p id="detail"></p>
+      <p>Blocking stays on this device. This extension does not send browsing data anywhere.</p>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

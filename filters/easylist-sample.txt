@@ -1,0 +1,54 @@
+[Adblock Plus 2.0]
+! Title: Local Ad Blocker sample list
+! This EasyList-style file is checked in with the extension.
+! The extension does not download it. Edit the file, rerun the compiler,
+! and ship the generated rules inside the extension package.
+!
+! Lines below that use element-hiding syntax are here so the compiler's
+! skip path stays covered. They are not network blocks.
+
+! Well-known advertising hosts.
+||2mdn.net^
+||adform.net^
+||adition.com^
+||adnxs.com^
+||adroll.com^
+||ads.yahoo.com^
+||adsafeprotected.com^
+||adsrvr.org^
+||advertising.com^
+||amazon-adsystem.com^
+||bidswitch.net^
+||casalemedia.com^
+||contextweb.com^
+||criteo.com^
+||criteo.net^
+||doubleclick.net^
+||googleadservices.com^
+||googlesyndication.com^
+||googletagservices.com^
+||indexww.com^
+||lijit.com^
+||media.net^
+||mgid.com^
+||moatads.com^
+||openx.net^
+||outbrain.com^
+||pubmatic.com^
+||revcontent.com^
+||rubiconproject.com^
+||serving-sys.com^
+||sharethrough.com^
+||smartadserver.com^
+||spotxchange.com^
+||stickyadstv.com^
+||taboola.com^
+||teads.tv^
+||tremorhub.com^
+||triplelift.com^
+||yieldmo.com^
+
+! Cosmetic filters. The compiler skips these.
+##.ad-banner
+##.advertisement
+example.com##.sponsored
