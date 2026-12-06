@@ -1,0 +1,29 @@
+name: Compiler and tests
+
+on:
+  pull_request:
+
+jobs:
+  compile-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run compiler tests
+        run: npm test
+
+      - name: Regenerate rules
+        run: npm run compile
+
+      - name: Checked-in rules match the compiler
+        run: git diff --exit-code -- rules/rules.json
