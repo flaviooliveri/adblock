@@ -461,7 +461,7 @@ interface CliOptions {
 }
 
 function parseArgs(argv: string[]): CliOptions {
-  let input = "filters/easylist-sample.txt";
+  let input = "filters/lists.txt";
   let output = "rules/rules.json";
   let max = GUARANTEED_MINIMUM_STATIC_RULES;
 
@@ -469,7 +469,7 @@ function parseArgs(argv: string[]): CliOptions {
     const arg = argv[i];
     if (arg === "--help") {
       console.log(
-        "Usage: node dist-scripts/compile-rules.js [--input filters/easylist-sample.txt] [--output rules/rules.json] [--max 30000]",
+        "Usage: node dist-scripts/compile-rules.js [--input filters/lists.txt] [--output rules/rules.json] [--max 30000]",
       );
       process.exit(0);
     }

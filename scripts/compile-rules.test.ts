@@ -93,23 +93,27 @@ test("rejects patterns that would match far too broadly", () => {
   assert.equal(stats.skipReasons["invalid-pattern"], 3);
 });
 
-test("checked-in rules match the sample list", () => {
+test("checked-in rules match the selected EasyList and EasyPrivacy snapshot", () => {
   const root = repoRoot();
-  const source = readFileSync(path.join(root, "filters", "easylist-sample.txt"), "utf8");
+  const source = readFileSync(path.join(root, "filters", "lists.txt"), "utf8");
   const compiled = compileFilters(source);
   const checkedIn = readFileSync(path.join(root, "rules", "rules.json"), "utf8");
   assert.equal(checkedIn, formatRules(compiled.rules));
   assert.equal(compiled.stats.truncated, 0);
-  assert.ok(compiled.rules.length >= 30);
+  assert.ok(compiled.rules.length >= 20_000);
+  assert.ok(compiled.rules.length <= GUARANTEED_MINIMUM_STATIC_RULES);
 
   const filters = compiled.rules.map((rule) => rule.condition.urlFilter);
   for (const host of ["doubleclick.net", "googlesyndication.com", "amazon-adsystem.com", "taboola.com"]) {
-    assert.ok(filters.includes(`||${host}^`), host);
+    assert.ok(
+      filters.some((filter) => filter.includes(host)),
+      host,
+    );
   }
-  for (const rule of compiled.rules) {
-    assert.equal(rule.action.type, "block");
-    assert.equal(rule.priority, 1);
-    assert.equal(Object.hasOwn(rule.condition, "resourceTypes"), false);
-    assert.match(rule.condition.urlFilter, /^\|\|[a-z0-9.-]+\^$/);
+  assert.ok(filters.some((filter) => filter.includes("google-analytics.com") || filter.includes("scorecardresearch.com")));
+  for (const blocked of ["||google.com^", "||facebook.com^", "||amazonaws.com^"]) {
+    assert.equal(filters.includes(blocked), false);
   }
+  const ids = compiled.rules.map((rule) => rule.id);
+  assert.deepEqual(ids, ids.map((_, index) => index + 1));
 });
