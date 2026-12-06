@@ -12,6 +12,7 @@ Chrome runs JavaScript. The popup is written in TypeScript and compiled to JavaS
 - There is no background service worker. Static rules do not need one, and there is nowhere in the extension that calls `fetch`.
 - The popup asks Chrome which local rulesets are enabled and how many more static rules this browser can still enable. That answer is extension state, not your browsing history.
 - There is no account, no analytics, and no backend.
+- A GitHub Action can download EasyList and EasyPrivacy when it refreshes the checked-in snapshot. That download runs on GitHub's runner. It is not part of the extension.
 
 ## Load the extension
 
@@ -82,14 +83,20 @@ npm run compile -- --input filters/lists.txt --output rules/rules.json --max 300
 
 `npm run import` is the refresh step. It downloads EasyList, EasyPrivacy, and the [Tranco](https://tranco-list.eu/) top-million list **in Node**, writes a new `filters/lists.txt` and `filters/cosmetic.txt`, and reruns both compilers. Nothing in that command is part of the extension. The network import keeps one general whole-host block per host (`||host^`, plus party or resource-type options the compiler understands). It orders hosts by how often the two lists mention them, then by Tranco rank of that host or its site. A rank on a shared platform such as `amazonaws.com` or `cloudfront.net` is not copied onto every bucket. Exceptions (`@@`) that name a selected host are kept when they fit in the same 30,000 rules. Site-specific `$domain=` blocks, regular expressions, and options the compiler does not represent are left out. The cosmetic import keeps generic fast selectors, up to 15,000.
 
-### Update the lists from a later job
+### Refresh the lists
 
-Do this on a branch and open a pull request. Do not push the refresh straight to the default branch. The extension still must not download the list.
+`.github/workflows/refresh-lists.yml` is the refresh job. It runs on GitHub, not in the browser. The extension still does not download a list.
+
+The job runs every Monday at 12:00 UTC (7:00 AM America/Toronto in winter, 8:00 AM during daylight saving time) and when someone starts **Refresh filter lists** from the Actions tab. The schedule runs only after this workflow is on the default branch.
+
+It checks out `main`, runs `npm run import` and `npm test`, and opens a pull request only when `rules/rules.json` or `cosmetic/hide.css` changed. That pull request also includes `filters/lists.txt` and `filters/cosmetic.txt`, because those files are what the compiler reads. If the compiled files are unchanged, it opens nothing and pushes nothing. Raw upstream dumps are not committed.
+
+To refresh by hand, use a branch and a pull request. Do not push the refresh straight to the default branch.
 
 1. Start from the default branch and create a new branch.
-2. Run `npm run import`. That downloads the current public lists on the job's machine, rewrites `filters/lists.txt` and `filters/cosmetic.txt`, and reruns the compilers into `rules/rules.json` and `cosmetic/hide.css`.
+2. Run `npm run import`. That downloads the current public lists on that machine, rewrites `filters/lists.txt` and `filters/cosmetic.txt`, and reruns the compilers into `rules/rules.json` and `cosmetic/hide.css`.
 3. Run `npm test` and `npm run build`.
-4. Commit `filters/lists.txt`, `filters/cosmetic.txt`, `rules/rules.json`, and `cosmetic/hide.css`. Leave the raw upstream dumps out of the commit. The filter files are already the compiler inputs.
+4. Commit `filters/lists.txt`, `filters/cosmetic.txt`, `rules/rules.json`, and `cosmetic/hide.css`. Leave the raw upstream dumps out of the commit.
 5. Push the branch and open a pull request. The rule diff is the review. The pull-request workflow runs the compilers and the tests, and fails if `rules/rules.json` or `cosmetic/hide.css` does not match its checked-in input.
 6. Merging updates the default branch. The next load uses a freshly built `dist/` that contains those rules.
 
@@ -109,6 +116,8 @@ If the compiler prints `truncated` greater than 0, the checked-in input does not
 | `rules/rules.json` | Network-rule output. Checked in. Copied into `dist/rules/`. |
 | `cosmetic/hide.css` | Stylesheet output. Checked in. Copied to `dist/hide.css`. |
 | `dist/` | Unpacked extension. Build output, not committed. |
+| `.github/workflows/refresh-lists.yml` | Weekly and manual list refresh. Runs on GitHub and opens a pull request only when the compiled files change. |
+| `.github/workflows/ci.yml` | Runs the compilers and tests on pull requests. |
 
 ## Scripts
 
