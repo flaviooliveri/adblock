@@ -1,0 +1,85 @@
+name: Refresh filter lists
+
+# Runs on GitHub, not in the browser. The extension does not download lists.
+on:
+  workflow_dispatch:
+  schedule:
+    # Monday 12:00 UTC. That is 7:00 AM America/Toronto in winter and 8:00 AM during daylight saving time.
+    - cron: "0 12 * * 1"
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: list-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download the current lists and compile
+        run: npm run import
+
+      - name: Run tests
+        run: npm test
+
+      - name: Open a pull request when the compiled files changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- rules/rules.json cosmetic/hide.css; then
+            echo "Compiled rules and stylesheet are unchanged. No pull request."
+            exit 0
+          fi
+          branch="list-refresh-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -- filters/lists.txt filters/cosmetic.txt rules/rules.json cosmetic/hide.css
+          git commit -m "Refresh EasyList and EasyPrivacy snapshots"
+          git push --set-upstream origin "$branch"
+          {
+            printf '%s\n' "## Summary"
+            printf '\n'
+            printf '%s\n' "The list refresh workflow compiled the current EasyList and EasyPrivacy snapshots. \`npm test\` passed in ${RUN_URL}."
+            printf '\n'
+            printf '%s\n' "This updates \`filters/lists.txt\`, \`filters/cosmetic.txt\`, \`rules/rules.json\`, and \`cosmetic/hide.css\`. The extension does not download these lists and does not send browsing anywhere."
+            printf '\n'
+            printf '%s\n' "GitHub does not start the pull-request CI workflow for a pull request opened with the Actions token, so this job starts that workflow on the new branch."
+          } > "$RUNNER_TEMP/pr-body.md"
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "Refresh EasyList and EasyPrivacy snapshots" \
+            --body-file "$RUNNER_TEMP/pr-body.md"
+          for attempt in 1 2 3 4 5; do
+            if gh workflow run ci.yml --ref "$branch"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "Could not start the compiler workflow on ${branch}."
+              exit 1
+            fi
+            sleep 5
+          done
