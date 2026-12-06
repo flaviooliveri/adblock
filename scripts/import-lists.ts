@@ -2,6 +2,7 @@ import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
+import { renderCosmeticList, selectCosmeticSelectors } from "./compile-cosmetic.js";
 import { compileFilters, GUARANTEED_MINIMUM_STATIC_RULES, repoRoot, type DnrRule } from "./compile-rules.js";
 
 /**
@@ -30,6 +31,7 @@ const LIST_SOURCES = [
 
 const TRANCO_URL = "https://tranco-list.eu/top-1m.csv.zip";
 const OUTPUT = "filters/lists.txt";
+const COSMETIC_OUTPUT = "filters/cosmetic.txt";
 
 /**
  * Shared hosting and CDN suffixes. A bucket on one of these is not popular
@@ -491,26 +493,65 @@ async function fetchTrancoRanks(): Promise<Map<string, number>> {
   return ranks;
 }
 
+function renderCosmeticFile(sources: readonly ListSource[], selectors: readonly string[]): string {
+  const preamble = [
+    "[Adblock Plus 2.0]",
+    "! Title: Local Ad Blocker cosmetic list",
+    "! This file is the input the cosmetic compiler reads.",
+    "! It is a bounded set of generic element-hiding rules. The extension does not download it.",
+    "! Licence: https://easylist.to/pages/licence.html",
+  ];
+  for (const source of sources) {
+    const version = listHeaderValue(source.text, "Version");
+    const url = LIST_SOURCES.find((item) => item.name === source.name)?.urls[0];
+    preamble.push(`! ${source.name}: ${url ?? source.name}`);
+    if (version) {
+      preamble.push(`! ${source.name} version: ${version}`);
+    }
+  }
+  preamble.push(
+    "! Selection: generic ## rules whose selector is one tag plus ids and classes.",
+    "! Selectors that appear more often in the lists come first. The cap is 15000.",
+    "! Domain-specific, attribute, and procedural filters are omitted so one stylesheet stays fast and does not hide the wrong elements.",
+    "!",
+  );
+  return renderCosmeticList(selectors, preamble);
+}
+
 async function main(): Promise<void> {
+  const cosmeticOnly = process.argv.includes("--cosmetic-only");
   const sources: ListSource[] = [];
   for (const source of LIST_SOURCES) {
     const text = await fetchText(source.urls);
     sources.push({ name: source.name, text });
   }
-  const ranks = await fetchTrancoRanks();
-  const selection = selectFilterLines(sources, ranks);
-  if (selection.stats.blocks === 0) {
-    throw new Error("Import selected no block rules.");
-  }
   const root = repoRoot();
-  const outputPath = path.join(root, OUTPUT);
-  mkdirSync(path.dirname(outputPath), { recursive: true });
-  writeFileSync(outputPath, renderList(sources, selection.lines));
-  console.log(`candidate hosts: ${selection.stats.candidateHosts}`);
-  console.log(`blocks: ${selection.stats.blocks}`);
-  console.log(`allows: ${selection.stats.allows}`);
-  console.log(`cap: ${selection.stats.cap}`);
-  console.log(`output: ${OUTPUT}`);
+  if (!cosmeticOnly) {
+    const ranks = await fetchTrancoRanks();
+    const selection = selectFilterLines(sources, ranks);
+    if (selection.stats.blocks === 0) {
+      throw new Error("Import selected no block rules.");
+    }
+    const outputPath = path.join(root, OUTPUT);
+    mkdirSync(path.dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, renderList(sources, selection.lines));
+    console.log(`candidate hosts: ${selection.stats.candidateHosts}`);
+    console.log(`blocks: ${selection.stats.blocks}`);
+    console.log(`allows: ${selection.stats.allows}`);
+    console.log(`cap: ${selection.stats.cap}`);
+    console.log(`output: ${OUTPUT}`);
+  }
+  const cosmetic = selectCosmeticSelectors(sources.map((source) => source.text));
+  if (cosmetic.stats.selected === 0) {
+    throw new Error("Import selected no element-hiding rules.");
+  }
+  const cosmeticPath = path.join(root, COSMETIC_OUTPUT);
+  mkdirSync(path.dirname(cosmeticPath), { recursive: true });
+  writeFileSync(cosmeticPath, renderCosmeticFile(sources, cosmetic.selectors));
+  console.log(`cosmetic generic: ${cosmetic.stats.generic}`);
+  console.log(`cosmetic selected: ${cosmetic.stats.selected}`);
+  console.log(`cosmetic cap: ${cosmetic.stats.cap}`);
+  console.log(`output: ${COSMETIC_OUTPUT}`);
 }
 
 function isDirectRun(): boolean {

@@ -26,4 +26,4 @@ jobs:
         run: npm run compile
 
       - name: Checked-in rules match the compiler
-        run: git diff --exit-code -- rules/rules.json
+        run: git diff --exit-code -- rules/rules.json cosmetic/hide.css
