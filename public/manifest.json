@@ -1,14 +1,25 @@
 {
   "manifest_version": 3,
   "name": "Local Ad Blocker",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "minimum_chrome_version": "120",
   "description": "Blocks ad requests with static rules packaged in this extension. No remote lists and no telemetry.",
-  "permissions": ["declarativeNetRequest"],
+  "permissions": ["declarativeNetRequest", "storage", "activeTab"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "web_accessible_resources": [
+    {
+      "resources": ["hide.css"],
+      "matches": ["http://*/*", "https://*/*"]
+    }
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
-      "css": ["hide.css"],
+      "js": ["cosmetic.js"],
       "run_at": "document_start"
     }
   ],

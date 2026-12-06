@@ -1,6 +1,6 @@
 {
   "name": "adblock",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Local Chrome ad blocker. Static rules ship inside the extension.",
   "repository": {
@@ -15,7 +15,7 @@
     "compile": "tsc -p tsconfig.scripts.json && node dist-scripts/compile-rules.js && node dist-scripts/compile-cosmetic.js",
     "import": "tsc -p tsconfig.scripts.json && node dist-scripts/import-lists.js && node dist-scripts/compile-rules.js && node dist-scripts/compile-cosmetic.js",
     "build": "npm run compile && node dist-scripts/assemble.js clean && tsc -p tsconfig.json && node dist-scripts/assemble.js copy",
-    "test": "tsc -p tsconfig.scripts.json && tsc -p tsconfig.json --noEmit && node --test dist-scripts/compile-rules.test.js dist-scripts/import-lists.test.js dist-scripts/compile-cosmetic.test.js"
+    "test": "tsc -p tsconfig.scripts.json && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.extension-tests.json && node --test dist-scripts/compile-rules.test.js dist-scripts/import-lists.test.js dist-scripts/compile-cosmetic.test.js dist-extension-tests/controls.test.js"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.304",

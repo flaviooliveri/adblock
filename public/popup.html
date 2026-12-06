@@ -6,7 +6,7 @@
     <style>
       body {
         margin: 0;
-        width: 280px;
+        width: 300px;
         color: #1c1c1c;
         background: #ffffff;
         font: 14px/1.45 system-ui, sans-serif;
@@ -21,13 +21,58 @@
         font-size: 16px;
       }
 
+      h2 {
+        margin: 16px 0 8px;
+        font-size: 13px;
+      }
+
       p {
         margin: 0 0 8px;
       }
 
-      #detail {
+      #detail,
+      #count,
+      #site {
         color: #444444;
         font-size: 12px;
+      }
+
+      button {
+        width: 100%;
+        margin: 0 0 8px;
+        padding: 8px 10px;
+        border: 1px solid #c8c8c8;
+        border-radius: 6px;
+        background: #f6f6f6;
+        color: #1c1c1c;
+        font: inherit;
+      }
+
+      button:hover {
+        background: #ececec;
+      }
+
+      ul {
+        margin: 0;
+        padding: 0;
+        max-height: 140px;
+        overflow: auto;
+        list-style: none;
+      }
+
+      li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0 0 6px;
+        font-size: 12px;
+      }
+
+      li button {
+        width: auto;
+        margin: 0;
+        padding: 4px 8px;
       }
     </style>
   </head>
@@ -36,7 +81,13 @@
       <h1>Local Ad Blocker</h1>
       <p id="status">Checking local rules…</p>
       <p id="detail"></p>
-      <p>Network rules and the hiding stylesheet stay on this device. This extension does not send browsing data anywhere.</p>
+      <p id="count"></p>
+      <button id="pause" type="button">Pause blocking</button>
+      <p id="site"></p>
+      <button id="allow" type="button" hidden>Allow this site</button>
+      <h2>Allowed sites</h2>
+      <ul id="allowed"></ul>
+      <p id="privacy">Blocking stays on this device. This extension does not send browsing data anywhere.</p>
     </main>
     <script type="module" src="popup.js"></script>
   </body>
