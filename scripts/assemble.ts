@@ -22,7 +22,12 @@ if (mode === "clean") {
   cpSync(path.join(root, "public", "manifest.json"), path.join(dist, "manifest.json"));
   cpSync(path.join(root, "public", "popup.html"), path.join(dist, "popup.html"));
   cpSync(path.join(root, "public", "icons"), path.join(dist, "icons"), { recursive: true });
+  const stylesheet = path.join(root, "cosmetic", "hide.css");
+  if (!existsSync(stylesheet)) {
+    throw new Error("cosmetic/hide.css is missing. Run the cosmetic compiler before assembling the extension.");
+  }
   cpSync(rules, path.join(dist, "rules", "rules.json"));
+  cpSync(stylesheet, path.join(dist, "hide.css"));
 } else {
   throw new Error("Usage: node dist-scripts/assemble.js <clean|copy>");
 }

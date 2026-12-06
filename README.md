@@ -2,12 +2,13 @@
 
 A Chrome extension that blocks ad requests on your machine. Chrome matches the rules itself. The extension does not download filter lists, and it never sends browsing, URLs, or telemetry to any server.
 
-Chrome runs JavaScript. The popup is written in TypeScript and compiled to JavaScript in `dist/popup.js`. The filter compiler is also TypeScript, and it runs in Node when you build. It does not run in the browser. The rules Chrome loads are JSON.
+Chrome runs JavaScript. The popup is written in TypeScript and compiled to JavaScript in `dist/popup.js`. The filter compilers are also TypeScript, and they run in Node when you build. They do not run in the browser. Network rules are JSON. Element hiding is a CSS file.
 
 ## Privacy
 
-- Blocking uses Manifest V3 `declarativeNetRequest` **static** rules only. The rules ship inside the extension.
-- The only permission is `declarativeNetRequest`. There are no host permissions, no `webRequest` listener, and no `declarativeNetRequestFeedback` permission (that API reports which request matched).
+- Network blocking uses Manifest V3 `declarativeNetRequest` **static** rules only. The rules ship inside the extension.
+- Element hiding is a stylesheet, `hide.css`, shipped inside the extension. Chrome applies it at `document_start` on http and https pages. There is no content-script JavaScript, so the extension does not read the page.
+- The only permission entry is `declarativeNetRequest`. There is no `host_permissions` list, no `webRequest` listener, and no `declarativeNetRequestFeedback` permission (that API reports which request matched). Chrome still describes a content stylesheet as access to the sites it is injected into. That access is used only to apply the local CSS.
 - There is no background service worker. Static rules do not need one, and there is nowhere in the extension that calls `fetch`.
 - The popup asks Chrome which local rulesets are enabled and how many more static rules this browser can still enable. That answer is extension state, not your browsing history.
 - There is no account, no analytics, and no backend.
@@ -30,6 +31,8 @@ Chrome 120 or newer.
 
 The shipped rules are a snapshot of [EasyList](https://easylist.to/easylist/easylist.txt) and [EasyPrivacy](https://easylist.to/easylist/easyprivacy.txt), chosen to fit Chrome's 30,000-rule guarantee. The snapshot prefers whole-host blocks of the most common ad and tracker hosts, including DoubleClick, Google syndication, Amazon ads, Taboola, and common trackers such as Google Analytics. With no resource-type option on a filter, Chrome blocks every request type except a top-level page navigation (`main_frame`). Ads and trackers embedded in a page are blocked. Typing an ad host into the address bar can still open.
 
+The same lists also supply generic element-hiding rules. The extension keeps selectors that are a single id and/or classes, up to 15,000 of them, preferring selectors that appear most often. Chrome hides those elements with the packaged stylesheet. Domain-specific, attribute, and procedural filters are not included: one global sheet cannot limit them to one site, and those selectors are slower to match. Ad frames are still blocked by the network rules.
+
 Open the toolbar popup to confirm the `ads` ruleset is on. Nothing in that popup leaves the browser.
 
 ## Rules
@@ -45,7 +48,9 @@ The compiler keeps network filters it can represent as a `urlFilter`:
 
 It skips comments, element-hiding lines (`##`, `#@#`), regular expressions, and options it cannot represent (redirects, `csp`, `removeparam`, and anything else unknown). Skipping a line is safer than shipping a rule that blocks the wrong thing. Regex rules are also skipped because Chrome caps those separately (`MAX_NUMBER_OF_REGEX_RULES`, 1,000) and this extension does not ship any.
 
-`npm test` typechecks the project and checks that `rules/rules.json` is exactly what the compiler emits for `filters/lists.txt`.
+`filters/cosmetic.txt` is the element-hiding input. `npm run compile` also writes `cosmetic/hide.css` from that file. The build copies it to `dist/hide.css`. The cosmetic cap is 15,000 fast selectors, separate from the 30,000 network-rule guarantee.
+
+`npm test` typechecks the project and checks that `rules/rules.json` and `cosmetic/hide.css` are exactly what the compilers emit for the checked-in lists.
 
 ### Chrome's static rule cap
 
@@ -75,17 +80,17 @@ npm run compile -- --input filters/lists.txt --output rules/rules.json --max 300
 
 `--max` must be an integer from 1 to 30000. Then run `npm test` and `npm run build` before loading the extension again.
 
-`npm run import` is the refresh step. It downloads EasyList, EasyPrivacy, and the [Tranco](https://tranco-list.eu/) top-million list **in Node**, writes a new `filters/lists.txt`, and reruns the compiler. Nothing in that command is part of the extension. The import keeps one general whole-host block per host (`||host^`, plus party or resource-type options the compiler understands). It orders hosts by how often the two lists mention them, then by Tranco rank of that host or its site. A rank on a shared platform such as `amazonaws.com` or `cloudfront.net` is not copied onto every bucket. Exceptions (`@@`) that name a selected host are kept when they fit in the same 30,000 rules. Site-specific `$domain=` blocks, cosmetic filters, regular expressions, and options the compiler does not represent are left out.
+`npm run import` is the refresh step. It downloads EasyList, EasyPrivacy, and the [Tranco](https://tranco-list.eu/) top-million list **in Node**, writes a new `filters/lists.txt` and `filters/cosmetic.txt`, and reruns both compilers. Nothing in that command is part of the extension. The network import keeps one general whole-host block per host (`||host^`, plus party or resource-type options the compiler understands). It orders hosts by how often the two lists mention them, then by Tranco rank of that host or its site. A rank on a shared platform such as `amazonaws.com` or `cloudfront.net` is not copied onto every bucket. Exceptions (`@@`) that name a selected host are kept when they fit in the same 30,000 rules. Site-specific `$domain=` blocks, regular expressions, and options the compiler does not represent are left out. The cosmetic import keeps generic fast selectors, up to 15,000.
 
 ### Update the lists from a later job
 
 Do this on a branch and open a pull request. Do not push the refresh straight to the default branch. The extension still must not download the list.
 
 1. Start from the default branch and create a new branch.
-2. Run `npm run import`. That downloads the current public lists on the job's machine, rewrites `filters/lists.txt`, and reruns the compiler into `rules/rules.json`.
+2. Run `npm run import`. That downloads the current public lists on the job's machine, rewrites `filters/lists.txt` and `filters/cosmetic.txt`, and reruns the compilers into `rules/rules.json` and `cosmetic/hide.css`.
 3. Run `npm test` and `npm run build`.
-4. Commit `filters/lists.txt` and `rules/rules.json`. Leave the raw upstream dumps out of the commit. `filters/lists.txt` is already the compiler input.
-5. Push the branch and open a pull request. The rule diff is the review. The pull-request workflow runs the compiler and the tests, and fails if `rules/rules.json` does not match `filters/lists.txt`.
+4. Commit `filters/lists.txt`, `filters/cosmetic.txt`, `rules/rules.json`, and `cosmetic/hide.css`. Leave the raw upstream dumps out of the commit. The filter files are already the compiler inputs.
+5. Push the branch and open a pull request. The rule diff is the review. The pull-request workflow runs the compilers and the tests, and fails if `rules/rules.json` or `cosmetic/hide.css` does not match its checked-in input.
 6. Merging updates the default branch. The next load uses a freshly built `dist/` that contains those rules.
 
 If the compiler prints `truncated` greater than 0, the checked-in input does not fit in the 30,000-rule guarantee. Say in the pull request how many network filters were dropped (the compiler keeps the first 30,000 valid rules in file order, and the import writes that file with the most common hosts first). Do not raise `--max` past 30,000. Splitting one list across several enabled rulesets does not raise the guarantee; the 30,000 applies to every enabled static rule together.
@@ -96,17 +101,20 @@ If the compiler prints `truncated` greater than 0, the checked-in input does not
 | --- | --- |
 | `src/popup.ts` | Popup source. Compiles to JavaScript. |
 | `public/` | Manifest, popup page, icons. Copied into `dist/`. |
-| `filters/lists.txt` | Checked-in compiler input. Selected EasyList and EasyPrivacy rules. |
-| `scripts/compile-rules.ts` | Compiler. Runs in Node. |
-| `scripts/import-lists.ts` | Downloads the public lists in Node and writes `filters/lists.txt`. |
-| `rules/rules.json` | Compiler output. Checked in. Copied into `dist/rules/`. |
+| `filters/lists.txt` | Checked-in network-rule input. Selected EasyList and EasyPrivacy rules. |
+| `filters/cosmetic.txt` | Checked-in element-hiding input. |
+| `scripts/compile-rules.ts` | Network-rule compiler. Runs in Node. |
+| `scripts/compile-cosmetic.ts` | Stylesheet compiler. Runs in Node. |
+| `scripts/import-lists.ts` | Downloads the public lists in Node and writes both filter inputs. |
+| `rules/rules.json` | Network-rule output. Checked in. Copied into `dist/rules/`. |
+| `cosmetic/hide.css` | Stylesheet output. Checked in. Copied to `dist/hide.css`. |
 | `dist/` | Unpacked extension. Build output, not committed. |
 
 ## Scripts
 
 | Command | Effect |
 | --- | --- |
-| `npm run import` | Downloads EasyList and EasyPrivacy, writes `filters/lists.txt`, and regenerates `rules/rules.json`. |
-| `npm run compile` | Regenerates `rules/rules.json` from the checked-in list. |
+| `npm run import` | Downloads EasyList and EasyPrivacy, writes both filter inputs, and regenerates the network rules and the stylesheet. |
+| `npm run compile` | Regenerates `rules/rules.json` and `cosmetic/hide.css` from the checked-in lists. |
 | `npm run build` | Compiles TypeScript and writes `dist/`. |
 | `npm test` | Typechecks and checks the compiler, including the checked-in rules. |
