@@ -3,15 +3,27 @@ import test from "node:test";
 import {
   ALLOW_LIST_CAP,
   ALLOW_PRIORITY,
+  BLOCK_ID_START,
+  BLOCK_PRIORITY,
+  USER_BLOCK_CAP,
   addAllowedHost,
+  addUserBlock,
   allowRules,
   badgeText,
+  blockRules,
+  chooseAdHost,
+  dynamicRulePlan,
   hostFromUrl,
   isHostAllowed,
+  isSafeSelector,
   normalizeHost,
   readStateFromStorage,
+  readUserBlocks,
   removeAllowedHost,
+  removeUserHost,
+  removeUserSelector,
   rulesetChange,
+  selectorFromElement,
   shouldHideElements,
 } from "./controls.js";
 
@@ -90,4 +102,88 @@ test("pause disables the packaged ruleset and the badge says Off", () => {
   assert.equal(shouldHideElements(false, "news.example", []), true);
   assert.equal(shouldHideElements(true, "news.example", []), false);
   assert.equal(shouldHideElements(false, "www.example.com", ["example.com"]), false);
+});
+
+test("a menu block keeps an ad host and drops the page address", () => {
+  const page = "https://news.example/story?id=9";
+  assert.equal(
+    chooseAdHost({
+      hintedHost: "news.example",
+      resourceUrls: ["https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub"],
+      pageHost: hostFromUrl(page),
+    }),
+    "pagead2.googlesyndication.com",
+  );
+  assert.equal(
+    chooseAdHost({
+      resourceUrls: ["https://news.example/ad.jpg?x=1", page, "javascript:alert(1)", "data:image/gif;base64,AAAA"],
+      pageHost: "news.example",
+    }),
+    null,
+  );
+  assert.equal(chooseAdHost({ hintedHost: "https://ads.example/path?q=1", pageHost: "news.example" }), null);
+  assert.equal(chooseAdHost({ resourceUrls: ["https://ads.example/pixel.gif?cache=1"] }), "ads.example");
+});
+
+test("a menu block accepts a specific id or class and rejects a broad selector", () => {
+  assert.equal(selectorFromElement("sponsor-unit", ["ad"]), "#sponsor-unit");
+  assert.equal(selectorFromElement("a", ["ad", "nav", "sponsor-unit"]), ".sponsor-unit");
+  assert.equal(selectorFromElement("", ["ad"]), null);
+  assert.equal(isSafeSelector("#sponsor-unit"), true);
+  assert.equal(isSafeSelector(".sponsor-unit"), true);
+  assert.equal(isSafeSelector(".ad"), false);
+  assert.equal(isSafeSelector("div"), false);
+  assert.equal(isSafeSelector("#a b"), false);
+  assert.equal(isSafeSelector("https://news.example/path"), false);
+});
+
+test("menu blocks are host rules above the allow list and leave the shared lists alone", () => {
+  const added = addUserBlock({ hosts: [], selectors: [] }, { host: "Ads.Example", selector: "#sponsor-unit" });
+  assert.deepEqual(added, { hosts: ["ads.example"], selectors: ["#sponsor-unit"] });
+  assert.deepEqual(addAllowedHost([], "news.example"), ["news.example"]);
+  const withoutHost = removeUserHost(added, "ads.example");
+  assert.deepEqual(withoutHost, { hosts: [], selectors: ["#sponsor-unit"] });
+  assert.deepEqual(removeUserSelector(withoutHost, "#sponsor-unit"), { hosts: [], selectors: [] });
+  assert.deepEqual(
+    readUserBlocks({
+      hosts: ["Ads.Example", "https://evil.example/path", "news.example/page"],
+      selectors: ["#ok-id", "div > .ad", "https://news.example/", ".ok-class"],
+    }),
+    { hosts: ["ads.example"], selectors: ["#ok-id", ".ok-class"] },
+  );
+
+  const rules = blockRules(["b.example", "a.example", "b.example"]);
+  assert.equal(rules[0]?.id, BLOCK_ID_START);
+  assert.equal(rules[0]?.priority, BLOCK_PRIORITY);
+  assert.deepEqual(rules[0], {
+    id: BLOCK_ID_START,
+    priority: BLOCK_PRIORITY,
+    action: { type: "block" },
+    condition: { requestDomains: ["a.example"] },
+  });
+  const encoded = JSON.stringify(rules);
+  assert.equal(encoded.includes("http"), false);
+  assert.equal(encoded.includes("url"), false);
+  assert.equal(encoded.includes("/"), false);
+  assert.equal(encoded.includes("?"), false);
+
+  const plan = dynamicRulePlan(false, ["news.example"], ["ads.example"]);
+  assert.equal(plan.allow[0]?.id, 1);
+  assert.equal(plan.allow[0]?.priority, ALLOW_PRIORITY);
+  assert.equal(plan.block[0]?.id, BLOCK_ID_START);
+  assert.equal(plan.block[0]?.priority, BLOCK_PRIORITY);
+  assert.deepEqual(dynamicRulePlan(true, ["news.example"], ["ads.example"]).block, []);
+  assert.equal(dynamicRulePlan(true, ["news.example"], ["ads.example"]).allow.length, 1);
+});
+
+test("menu blocks stop at their own cap", () => {
+  const hosts = Array.from({ length: USER_BLOCK_CAP }, (_, index) => `ad${index}.example`);
+  const full = addUserBlock({ hosts, selectors: [] }, { host: "extra.example", selector: "#sponsor-unit" });
+  assert.equal(full.hosts.length, USER_BLOCK_CAP);
+  assert.equal(full.hosts.includes("extra.example"), false);
+  assert.deepEqual(full.selectors, ["#sponsor-unit"]);
+  const selectors = Array.from({ length: USER_BLOCK_CAP }, (_, index) => `#slot-${index}-box`);
+  const capped = addUserBlock({ hosts: [], selectors }, { selector: "#another-slot" });
+  assert.equal(capped.selectors.length, USER_BLOCK_CAP);
+  assert.equal(capped.selectors.includes("#another-slot"), false);
 });

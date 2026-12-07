@@ -6,7 +6,7 @@
     <style>
       body {
         margin: 0;
-        width: 300px;
+        width: 320px;
         color: #1c1c1c;
         background: #ffffff;
         font: 14px/1.45 system-ui, sans-serif;
@@ -69,6 +69,10 @@
         font-size: 12px;
       }
 
+      li span {
+        overflow-wrap: anywhere;
+      }
+
       li button {
         width: auto;
         margin: 0;
@@ -87,7 +91,9 @@
       <button id="allow" type="button" hidden>Allow this site</button>
       <h2>Allowed sites</h2>
       <ul id="allowed"></ul>
-      <p id="privacy">Blocking stays on this device. This extension does not send browsing data anywhere.</p>
+      <h2>Ads you blocked</h2>
+      <ul id="blocked"></ul>
+      <p id="privacy">Rules you add from the right-click menu stay on this device. They are not written into the shared lists. This extension does not send browsing data anywhere.</p>
     </main>
     <script type="module" src="popup.js"></script>
   </body>
