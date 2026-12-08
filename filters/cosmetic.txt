@@ -4,9 +4,9 @@
 ! It is a bounded set of generic element-hiding rules. The extension does not download it.
 ! Licence: https://easylist.to/pages/licence.html
 ! EasyList: https://easylist.to/easylist/easylist.txt
-! EasyList version: 202612062047
+! EasyList version: 202612080139
 ! EasyPrivacy: https://easylist.to/easylist/easyprivacy.txt
-! EasyPrivacy version: 202612062042
+! EasyPrivacy version: 202612080139
 ! Selection: generic ## rules whose selector is one tag plus ids and classes.
 ! Selectors that appear more often in the lists come first. The cap is 15000.
 ! Domain-specific, attribute, and procedural filters are omitted so one stylesheet stays fast and does not hide the wrong elements.
