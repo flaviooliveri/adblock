@@ -4,9 +4,9 @@
 ! It is a bounded set of generic element-hiding rules. The extension does not download it.
 ! Licence: https://easylist.to/pages/licence.html
 ! EasyList: https://easylist.to/easylist/easylist.txt
-! EasyList version: 202612062047
+! EasyList version: 202612150941
 ! EasyPrivacy: https://easylist.to/easylist/easyprivacy.txt
-! EasyPrivacy version: 202612062042
+! EasyPrivacy version: 202612150948
 ! Selection: generic ## rules whose selector is one tag plus ids and classes.
 ! Selectors that appear more often in the lists come first. The cap is 15000.
 ! Domain-specific, attribute, and procedural filters are omitted so one stylesheet stays fast and does not hide the wrong elements.
@@ -330,6 +330,7 @@
 ##.bg-ads-space
 ##.body-top-ads
 ##.large-advert
+##.mai-ad-video
 ##.meteored-ads
 ##.oi-add-block
 ##.RightRailAds
@@ -440,6 +441,7 @@
 ##.w-adsninja-video-player
 ##.embed-responsive-trendmd
 ##.fbs-ad--ntv-home-wrapper
+##.leaderboard-ad-container
 ##.dfp-leaderboard-container
 ##.widget_newspack-ads-widget
 ##.widget_wpstealthads_widget
@@ -9098,7 +9100,6 @@
 ##.lite-page-ad
 ##.m_banner_ads
 ##.m1-header-ad
-##.mai-ad-video
 ##.main-add-sec
 ##.mar-block-ad
 ##.marketing-ad
@@ -12974,7 +12975,6 @@
 ##.interstory_second_mobile
 ##.leaderboard_ad_container
 ##.leaderboard-ad-component
-##.leaderboard-ad-container
 ##.left_advertisement_block
 ##.mobile-ad-negative-space
 ##.mvp-widget-feat2-side-ad
